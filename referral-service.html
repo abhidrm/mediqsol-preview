@@ -54,7 +54,8 @@
   document.getElementById("ref").textContent = submittedId ? "Ref " + submittedId : "Draft " + draft;
   const app = document.getElementById("app");
 
-  function post(msg) { try { parent.postMessage(Object.assign({ source: "referral-service", draft }, msg), "*"); } catch (e) {} }
+  const host = window.opener || parent;
+  function post(msg) { try { host.postMessage(Object.assign({ source: "referral-service", draft }, msg), "*"); } catch (e) {} }
 
   if (submittedId) {
     app.innerHTML = `<section class="done"><h1>${esc(form)}</h1><p class="lead">This referral has been submitted and is with the receiving service.</p>
@@ -64,9 +65,9 @@
       <h1>${esc(form)}</h1>
       <p class="lead">${urgent ? '<span class="urgent">Urgent pathway.</span> ' : ""}Details below came from the patient record. Check them, add the clinical reason, then submit.</p>
       <section><h2>Patient</h2><div class="grid">
-        <div><div class="k">Name</div><div class="v">${esc(q.get("patient"))}</div></div>
-        <div><div class="k">Date of birth</div><div class="v">${esc(q.get("dob") || "-")}</div></div>
-        <div><div class="k">NHS number</div><div class="v">${esc(q.get("nhs") || "-")}</div></div>
+        <div><div class="k">Name</div><div class="v" id="pName">Waiting for IDentQ</div></div>
+        <div><div class="k">Date of birth</div><div class="v" id="pDob">-</div></div>
+        <div><div class="k">NHS number</div><div class="v" id="pNhs">-</div></div>
       </div></section>
       <section><h2>Referrer</h2><div class="grid">
         <div><div class="k">Clinician</div><div class="v">${esc(q.get("clinician"))}</div></div>
@@ -97,6 +98,15 @@
       post({ type: "submitted", referralId: id, priority });
     };
   }
+  // Who the patient is comes from the record that opened this form, never in the web address.
+  window.addEventListener("message", (e) => {
+    const d = e.data;
+    if (e.source !== host || !d || d.source !== "identq" || d.type !== "patient" || d.draft !== draft || !document.getElementById("pName")) return;
+    document.getElementById("pName").textContent = d.name;
+    document.getElementById("pDob").textContent = d.dob || "Not recorded";
+    document.getElementById("pNhs").textContent = d.nhs || "Not recorded";
+  });
+  if (host === window && document.getElementById("pName")) document.getElementById("pName").textContent = "Open this form from the patient's record to see who it is for";
   post({ type: "ready" });
 </script>
 </body>
